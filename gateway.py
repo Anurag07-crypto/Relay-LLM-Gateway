@@ -19,6 +19,31 @@ save()
 class Direct(http.HTTPRedirectHandler):
     def redirect_request(self,*args): return None
 
+def describe(e):
+    prefix=f'HTTP {e.code} — '
+    try:
+        raw=e.read(16384)
+    except Exception:
+        raw=b''
+    finally:
+        e.close()
+    try:
+        err=json.loads(raw)['error']
+        code=err.get('code')
+        msg=str(err.get('message','')).lower()
+    except Exception:
+        code,msg=None,''
+    if code in ('model_permission_blocked_project','model_permission_blocked_org','model_permission_blocked_organization'):
+        scope='project' if code.endswith('project') else 'organization'
+        return prefix+f'Model blocked by {scope} permissions. Choose an allowed model or ask the admin.'
+    if b'error code: 1010' in raw.lower() or b'error code: 1020' in raw.lower() or e.headers.get('cf-mitigated')=='challenge':
+        return prefix+'Network access policy blocked this client. Contact provider support.'
+    if 'region' in msg or 'country' in msg:
+        return prefix+'Check provider regional availability.'
+    if e.code==403 and 'model' in msg:
+        return prefix+'Model access denied. Check project and organization model permissions.'
+    return prefix+{401:'Check the API key.',403:'Access denied. Check provider permissions and network policy.',404:'Check model ID and endpoint.',429:'Rate or quota limit reached.',400:'Check model and request parameters.'}.get(e.code,'Provider rejected the request.')
+
 def route(data,target=None):
     global cursor
     if data.get('stream') or not isinstance(data.get('messages'),list) or not data['messages']:
@@ -32,7 +57,14 @@ def route(data,target=None):
     errors=[]
     for p in pool:
         body={**data,'model':p['model']}
-        headers={'Content-Type':'application/json'}
+        headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'Relay/1.1 (Python LLM gateway)'}
+        if urllib.parse.urlsplit(p['url']).hostname=='api.groq.com':
+            key=p['secret']
+            if key.lower().startswith('bearer '): key=key[7:].strip()
+            if not key or not key.isascii() or any(c.isspace() for c in key):
+                errors.append(p['name']+' — Enter a valid Groq key without spaces.')
+                continue
+            p={**p,'secret':key}
         if p['secret']: headers['Authorization']='Bearer '+p['secret']
         try:
             req=http.Request(p['url'],json.dumps(body).encode(),headers)
@@ -42,13 +74,13 @@ def route(data,target=None):
             result['relay_provider']=p['name']
             return 200,result
         except urllib.error.HTTPError as e:
-            reason='HTTP '+str(e.code)
+            reason=describe(e)
             if e.code in (400,413,422):
                 return 400,{'error':p['name']+' rejected the request ('+reason+')'}
         except Exception:
             reason='Connection failed or invalid response'
         errors.append(p['name']+' — '+reason)
-    return 503,{'error':' • '.join(errors) or 'Add or enable a provider first'}
+    return 503,{'error':'\n'.join(errors) or 'Add or enable a provider first'}
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,obj):

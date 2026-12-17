@@ -17,3 +17,9 @@ g.state['mode']='rotate'
 assert g.route(d)[0]==200 and g.route(d)[0]==200
 assert g.route(d,'a')[0]==503
 print('passed')
+import io
+for raw,expected in [(b'{"error":{"code":"model_permission_blocked_project","message":"SECRET"}}','project'),(b'error code: 1010','Network'),(b'Forbidden','Access denied')]:
+ err=g.urllib.error.HTTPError('local',403,'Forbidden',{},io.BytesIO(raw))
+ reason=g.describe(err)
+ assert expected in reason and 'SECRET' not in reason
+print('403 tests passed')

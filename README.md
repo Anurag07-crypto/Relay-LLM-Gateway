@@ -1,10 +1,10 @@
-# Relay · v1.0
+# Relay · v1.1
 
 Run one local chat endpoint for multiple LLM providers. Use the dashboard to choose which model gets the first request and which ones can take over if it fails.
 
-**[Download v1.0](https://github.com/Anurag07-crypto/Relay-LLM-Gateway/raw/refs/heads/main/downloads/Relay.zip)** · [Release history](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+**[Download v1.1](https://github.com/Anurag07-crypto/Relay-LLM-Gateway/raw/refs/heads/main/downloads/Relay-v1.1.zip)** · [Release history](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-First release with a local dashboard, provider testing, priority fallback and round-robin routing.
+Adds Groq key validation, updated request headers and persistent error diagnostics for provider access failures.
 
 ## Quick start
 
