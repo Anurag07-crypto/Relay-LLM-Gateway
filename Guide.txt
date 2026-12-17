@@ -1,0 +1,23 @@
+Relay 2.0 | Live context
+Stop the old Relay with Ctrl+C, extract this folder, double-click Start.bat and refresh http://127.0.0.1:8787. Verify v2.0 appears. The same Windows account automatically reuses your existing keys and providers. Do not run two copies. Test a model first. Retrieval still needs a working model.
+
+Use the same OpenAI client, model auto, stream false and gateway key. No extra client libraries are needed for tools. Use these as user messages in the playground or your app.
+
+ /weather Ghaziabad
+ /news artificial intelligence India
+ /web What changed in the latest Python release?
+ /off Explain neural networks
+
+Open-Meteo needs no key. It uses the first matching location and fetches current conditions and seven forecast days. Check the returned place and date. See https://open-meteo.com/ for usage conditions.
+Add Tavily using a key from https://app.tavily.com/ for search and news. Optional https://newsapi.org/ keys take priority for news. Use topic keywords for NewsAPI. Plans may limit commercial use, requests and freshness. Relay does not enforce budgets.
+Turn on Auto lookup in Live context to route common weather, news and freshness keywords automatically. This applies to all gateway clients. Only the last user text is inspected. Include the city or topic in it. One tool per turn. A missed keyword can lead to a direct model answer. Force a tool with /commands when freshness matters. A failed lookup returns HTTP 424 instead of guessing. Sources are retrieved links, not proof of every model claim. Check relay_context in the JSON response for metadata.
+
+MCP example
+Add MCP server. Enter alias docs, your actual Streamable HTTP endpoint, exact tool name and text field from its schema (for example query). Supply a bearer token if needed. Verify independently that the tool is safe and read-only. Then try
+ /docs FastAPI dependency injection
+ Use docs MCP server: FastAPI dependency injection
+ /docs {"query":"FastAPI","limit":3}
+Use a separate alias for each approved tool. JSON arguments must match its schema. Supports JSON and single-line SSE responses over Streamable HTTP. No stdio, legacy SSE, OAuth login or paginated discovery. Only the first tools/list page is inspected. Annotations are not a security guarantee. Use credentials limited to read-only access. Never connect destructive or privileged tools.
+
+The active model receives retrieved content. Providers may retain data. Avoid confidential prompts. Untrusted results can mislead the model. Keep Relay private on your computer. Anyone with the gateway key can invoke your approved tools. Config including secrets is plain text in ~/.relay-llm.json. Never share that file.
+Run python check.py to test local fixtures without external API keys.

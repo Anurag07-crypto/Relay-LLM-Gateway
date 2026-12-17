@@ -1,5 +1,11 @@
 # Release history
 
+## v2.0
+
+Adds live context from Open-Meteo, Tavily, NewsAPI and explicitly invoked read-only MCP tools.
+
+[Original Windows package](downloads/Relay-v2.0.zip)
+
 ## v1.1
 
 Adds Groq key validation, updated request headers and persistent error diagnostics for provider access failures.

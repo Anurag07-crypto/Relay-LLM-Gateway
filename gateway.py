@@ -1,3 +1,4 @@
+import context_tools as ct
 import json, secrets, os, threading, webbrowser, urllib.request as http, urllib.parse, urllib.error
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -54,10 +55,14 @@ def route(data,target=None):
             n=cursor%len(pool)
             cursor+=1
             pool=pool[n:]+pool[:n]
+    trace={}
+    if pool and not target:
+        try: data,trace=ct.enrich(data,state.get('tools',{}))
+        except ct.Problem as e: return 424,{'error':str(e)}
     errors=[]
     for p in pool:
         body={**data,'model':p['model']}
-        headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'Relay/1.1 (Python LLM gateway)'}
+        headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'Relay/2.0 (Python LLM gateway)'}
         if urllib.parse.urlsplit(p['url']).hostname=='api.groq.com':
             key=p['secret']
             if key.lower().startswith('bearer '): key=key[7:].strip()
@@ -72,6 +77,11 @@ def route(data,target=None):
                 result=json.load(response)
             result['choices'][0]['message']
             result['relay_provider']=p['name']
+            if trace:
+                result['relay_context']=trace
+                msg=result['choices'][0]['message']
+                if trace['sources'] and isinstance(msg.get('content'),str):
+                    msg['content']+='\n\nSources\n'+'\n'.join(f'[{i}] {u}' for i,u in enumerate(trace['sources'],1))
             return 200,result
         except urllib.error.HTTPError as e:
             reason=describe(e)
@@ -114,7 +124,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(*route({'messages':[{'role':'user','content':'Reply OK'}]},d['id']))
             with lock:
                 rows=state['providers']
-                if self.path=='/add':
+                if self.path=='/tools':
+                    try: state['tools']=ct.configure(state.get('tools',{}),d)
+                    except ct.Problem as e: return self.reply(400,{'error':str(e)})
+                elif self.path=='/add':
                     url=urllib.parse.urlsplit(d['url'])
                     if not url.hostname or url.username or url.fragment or url.query or not (url.scheme=='https' or (url.scheme=='http' and url.hostname in ('localhost','127.0.0.1'))):
                         raise ValueError()
@@ -131,7 +144,7 @@ class Handler(BaseHTTPRequestHandler):
                     elif i: rows[i-1],rows[i]=rows[i],rows[i-1]
                 elif self.path!='/state': return self.reply(404,{})
                 if self.path!='/state': save()
-                self.reply(200,{**state,'providers':[{k:v for k,v in p.items() if k!='secret'} for p in rows]})
+                self.reply(200,{**state,'tools':ct.public(state.get('tools',{})),'providers':[{k:v for k,v in p.items() if k!='secret'} for p in rows]})
         except Exception:
             self.reply(400,{'error':'Check the input. Use an HTTPS endpoint or local HTTP URL without query parameters.'})
 

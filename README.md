@@ -1,10 +1,10 @@
-# Relay · v1.1
+# Relay · v2.0
 
 Run one local chat endpoint for multiple LLM providers. Use the dashboard to choose which model gets the first request and which ones can take over if it fails.
 
-**[Download v1.1](https://github.com/Anurag07-crypto/Relay-LLM-Gateway/raw/refs/heads/main/downloads/Relay-v1.1.zip)** · [Release history](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+**[Download v2.0](https://github.com/Anurag07-crypto/Relay-LLM-Gateway/raw/refs/heads/main/downloads/Relay-v2.0.zip)** · [Release history](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-Adds Groq key validation, updated request headers and persistent error diagnostics for provider access failures.
+Adds live context from Open-Meteo, Tavily, NewsAPI and explicitly invoked read-only MCP tools.
 
 ## Quick start
 
@@ -43,6 +43,22 @@ print(result["choices"][0]["message"]["content"])
 ```
 
 For OpenAI SDK clients use base URL `http://127.0.0.1:8787/v1` and disable streaming. Relay substitutes each provider’s saved model ID. Priority mode starts at the top of the enabled list. Round robin rotates the starting provider. HTTP 400, 413 and 422 stop fallback.
+
+## Live context
+
+Enable **Auto lookup** to match keywords in the last user message. Explicit commands work even when automatic matching is off. Only one tool runs per turn.
+
+| Prompt | Connection |
+| --- | --- |
+| `/weather Ghaziabad` | [Open-Meteo](https://open-meteo.com/) without a key |
+| `/web latest Python release` | [Tavily](https://app.tavily.com/) |
+| `/news Indian startups` | [NewsAPI](https://newsapi.org/) or Tavily |
+| `/docs FastAPI routing` | A configured MCP alias named docs |
+| `/off Explain recursion` | Skip retrieval |
+
+For MCP, register a trusted Streamable HTTP endpoint, the exact tool name, and a text parameter such as `query`. You can also send `/docs {"query":"FastAPI"}`. Use read-only credentials. Tool annotations cannot guarantee safety. Anyone with the gateway key can invoke configured tools.
+
+Look for `relay_context` in enriched responses. Verify dates and linked sources. Failed lookups return HTTP 424. See the [tool guide](Guide.txt) for limits and configuration.
 
 ## Privacy and troubleshooting
 
